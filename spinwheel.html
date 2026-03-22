@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🎬 Drag Spin — Powered by Rust/WASM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold:     #f5c842;
+      --gold-dim: #a88b22;
+      --bg:       #050b14;
+      --panel:    #0b1524;
+      --border:   #1a2e4a;
+      --glow:     rgba(245, 200, 66, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Orbitron', monospace;
+      color: #cde;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 55% 15%, rgba(255,255,255,0.5) 0%, transparent 100%),
+        radial-gradient(1px 1px at 75% 45%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 90% 80%, rgba(255,255,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 15% 85%, rgba(255,255,255,0.2) 0%, transparent 100%),
+        radial-gradient(1px 1px at 45% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 65% 90%, rgba(255,255,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 85% 10%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 25% 40%, rgba(255,255,255,0.5) 0%, transparent 100%),
+        radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 0%, transparent 100%),
+        radial-gradient(1px 1px at 70% 30%, rgba(255,255,255,0.4) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 900;
+      letter-spacing: 0.3em;
+      color: var(--gold);
+      text-shadow: 0 0 20px var(--glow);
+      text-transform: uppercase;
+      z-index: 1;
+    }
+
+    .wasm-badge {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--gold-dim);
+      letter-spacing: 0.15em;
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 2px;
+      z-index: 1;
+      background: rgba(245, 200, 66, 0.05);
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 30px rgba(245, 200, 66, 0.2));
+    }
+
+    .wheel-ring {
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      box-shadow:
+        0 0 0 1px rgba(245, 200, 66, 0.1),
+        inset 0 0 0 1px rgba(245, 200, 66, 0.05);
+    }
+
+    .wheel-ring::before {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 1px dashed rgba(245, 200, 66, 0.12);
+    }
+
+    canvas { display: block; border-radius: 50%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+
+    .pointer-wrap {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .pointer-arrow {
+      width: 0;
+      height: 0;
+      border-left: 13px solid transparent;
+      border-right: 13px solid transparent;
+      border-top: 26px solid var(--gold);
+      filter: drop-shadow(0 0 8px var(--glow));
+    }
+
+    .pointer-stem { width: 3px; height: 10px; background: var(--gold); opacity: 0.5; }
+
+    .hub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #1a2e4a, #050b14);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 12px var(--glow);
+      z-index: 2;
+    }
+
+    #result-panel {
+      z-index: 1;
+      min-height: 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #result-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      color: var(--gold-dim);
+      opacity: 0;
+      transition: opacity 0.4s;
+      text-transform: uppercase;
+    }
+
+    #result-text {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: 0 0 20px var(--glow);
+      letter-spacing: 0.1em;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.5s, transform 0.5s;
+    }
+
+    #result-panel.visible #result-label,
+    #result-panel.visible #result-text { opacity: 1; transform: translateY(0); }
+
+    .status-bar {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.6rem;
+      color: rgba(100, 160, 200, 0.5);
+      letter-spacing: 0.12em;
+      z-index: 1;
+    }
+
+    @keyframes glowPulse {
+      0%, 100% { filter: drop-shadow(0 0 20px rgba(245, 200, 66, 0.15)); }
+      50%       { filter: drop-shadow(0 0 40px rgba(245, 200, 66, 0.40)); }
+    }
+
+    .wheel-wrapper.spinning { animation: glowPulse 0.6s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+
+  <h1>🎡 Drag to Spin</h1>
+  <div class="wasm-badge">⚡ PHYSICS ENGINE: RUST → WASM</div>
+
+  <div class="wheel-wrapper" id="wheelWrapper">
+    <div class="wheel-ring"></div>
+    <div class="pointer-wrap">
+      <div class="pointer-arrow"></div>
+      <div class="pointer-stem"></div>
+    </div>
+    <canvas id="wheel" width="400" height="400"></canvas>
+    <div class="hub"></div>
+  </div>
+
+  <div id="result-panel">
+    <div id="result-label">🎬 Tonight's Pick</div>
+    <div id="result-text"></div>
+  </div>
+
+  <div class="status-bar" id="statusBar">DRAG THE WHEEL TO SPIN</div>
+
+<script>
+'use strict';
+
+const WASM_BASE64 =
+  "AGFzbQEAAAABFwRgAX0BfWABfQF/YAJ9fwF/YAJ9fQF9AwYFAAECAAMHUQUOYXBwbHlfZnJpY3" +
+  "Rpb24AAAtzaG91bGRfc3RvcAABC3BpY2tfd2lubmVyAAIPbm9ybWFsaXplX2FuZ2xlAAMOY2xh" +
+  "bXBfdmVsb2NpdHkABAqCAQUKACAAQ+xReD+UCwsAIACLQ28SAztdCywCAn0BfyABsiECIAIgAE" +
+  "PbD8lAlSAClJOOIQMgA6ghBCAEIAFvIAFqIAFvCxoBAX0gACAAQ9sPyUCVjkPbD8lAlJMhASAB" +
+  "CyEBAX0gAYwhAiAAIAFeBH0gAQUgACACXQR9IAIFIAALCws=";
+
+const SHOWS = [
+  "Breaking Bad","Game of Thrones","Stranger Things","The Witcher",
+  "Money Heist","Dark","The Office","Friends",
+  "Attack on Titan","Naruto","One Piece","Peaky Blinders",
+  "The Boys","Wednesday","Euphoria"
+];
+
+const SEGMENT_COLORS = [
+  "#1a3a5c","#2d1a5c","#1a5c3a","#5c3a1a",
+  "#5c1a2d","#1a4a5c","#3a5c1a","#5c1a1a",
+  "#1a5c5c","#4a1a5c","#5c4a1a","#1a2d5c",
+  "#5c2d1a","#1a5c1a","#2d5c1a"
+];
+
+const ACCENT_COLORS = [
+  "#4a9eff","#9b6bff","#3dffb0","#ffb83d",
+  "#ff6b6b","#3dd5ff","#b0ff3d","#ff3d6b",
+  "#3dffff","#d56bff","#ffcc3d","#3d6bff",
+  "#ff8c3d","#3dff6b","#6bff3d"
+];
+
+const canvas = document.getElementById("wheel");
+const ctx    = canvas.getContext("2d");
+const CX = 200, CY = 200, R = 196;
+const ARC = (2 * Math.PI) / SHOWS.length;
+
+let angle = 0, velocity = 0;
+let isDragging = false, lastMouseAngle = 0;
+let wasmExports = null, rafId = null, isSpinning = false;
+
+function b64ToBytes(b64) {
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function loadWasm() {
+  const { instance } = await WebAssembly.instantiate(b64ToBytes(WASM_BASE64));
+  wasmExports = instance.exports;
+  updateStatus("RUST/WASM PHYSICS ONLINE — DRAG TO SPIN");
+}
+
+function lighten(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${Math.min(255,(n>>16)+amt)},${Math.min(255,((n>>8)&0xff)+amt)},${Math.min(255,(n&0xff)+amt)})`;
+}
+
+function drawWheel() {
+  ctx.clearRect(0, 0, 400, 400);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(CX,CY,R+2,0,Math.PI*2);
+  ctx.strokeStyle="rgba(245,200,66,0.08)"; ctx.lineWidth=4; ctx.stroke();
+  ctx.restore();
+
+  for (let i = 0; i < SHOWS.length; i++) {
+    const start = i * ARC, end = start + ARC, mid = start + ARC / 2;
+
+    ctx.beginPath(); ctx.moveTo(CX,CY); ctx.arc(CX,CY,R,start,end); ctx.closePath();
+    const grad = ctx.createRadialGradient(
+      CX+Math.cos(mid)*R*0.5, CY+Math.sin(mid)*R*0.5, 0, CX, CY, R
+    );
+    grad.addColorStop(0, lighten(SEGMENT_COLORS[i], 30));
+    grad.addColorStop(1, SEGMENT_COLORS[i]);
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,0.4)"; ctx.lineWidth=1; ctx.stroke();
+
+    ctx.save(); ctx.beginPath(); ctx.moveTo(CX,CY);
+    ctx.lineTo(CX+Math.cos(start)*R, CY+Math.sin(start)*R);
+    ctx.strokeStyle="rgba(0,0,0,0.25)"; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(CX+Math.cos(mid)*(R-10), CY+Math.sin(mid)*(R-10), 3, 0, Math.PI*2);
+    ctx.fillStyle = ACCENT_COLORS[i]; ctx.fill();
+
+    ctx.save(); ctx.translate(CX,CY); ctx.rotate(mid);
+    ctx.fillStyle="rgba(255,255,255,0.92)"; ctx.font="bold 9px 'Orbitron',monospace";
+    ctx.textAlign="right"; ctx.shadowColor="rgba(0,0,0,0.8)"; ctx.shadowBlur=4;
+    ctx.fillText(SHOWS[i].length>13 ? SHOWS[i].slice(0,12)+"…" : SHOWS[i], R-18, 4);
+    ctx.restore();
+  }
+
+  ctx.beginPath(); ctx.arc(CX,CY,18,0,Math.PI*2);
+  ctx.fillStyle="#050b14"; ctx.fill();
+  ctx.strokeStyle="rgba(245,200,66,0.5)"; ctx.lineWidth=1.5; ctx.stroke();
+}
+
+function render() {
+  ctx.save(); ctx.translate(CX,CY); ctx.rotate(angle); ctx.translate(-CX,-CY);
+  drawWheel(); ctx.restore();
+}
+
+function getAngle(e) {
+  const rect = canvas.getBoundingClientRect();
+  return Math.atan2(
+    (e.clientY - rect.top)  * (canvas.height / rect.height) - CY,
+    (e.clientX - rect.left) * (canvas.width  / rect.width)  - CX
+  );
+}
+
+canvas.addEventListener("mousedown", e => {
+  if (isSpinning) return;
+  isDragging=true; lastMouseAngle=getAngle(e); velocity=0;
+  cancelAnimationFrame(rafId); hideResult();
+});
+
+canvas.addEventListener("mousemove", e => {
+  if (!isDragging) return;
+  const cur = getAngle(e);
+  let d = cur - lastMouseAngle;
+  if (d >  Math.PI) d -= 2*Math.PI;
+  if (d < -Math.PI) d += 2*Math.PI;
+  velocity = wasmExports ? wasmExports.clamp_velocity(d, 0.18) : Math.max(-0.18,Math.min(0.18,d));
+  angle += velocity; lastMouseAngle = cur;
+  render(); updateStatus(`VEL: ${velocity.toFixed(4)} rad/frame`);
+});
+
+canvas.addEventListener("mouseup",    () => { if (isDragging) startSpin(); });
+canvas.addEventListener("mouseleave", () => { if (isDragging) startSpin(); });
+
+canvas.addEventListener("touchstart", e => {
+  e.preventDefault(); if (isSpinning) return;
+  isDragging=true; lastMouseAngle=getAngle(e.touches[0]); velocity=0;
+  cancelAnimationFrame(rafId); hideResult();
+}, { passive: false });
+
+canvas.addEventListener("touchmove", e => {
+  e.preventDefault(); if (!isDragging) return;
+  const cur = getAngle(e.touches[0]);
+  let d = cur - lastMouseAngle;
+  if (d >  Math.PI) d -= 2*Math.PI;
+  if (d < -Math.PI) d += 2*Math.PI;
+  velocity = wasmExports ? wasmExports.clamp_velocity(d, 0.18) : Math.max(-0.18,Math.min(0.18,d));
+  angle += velocity; lastMouseAngle = cur; render();
+}, { passive: false });
+
+canvas.addEventListener("touchend", () => { if (isDragging) startSpin(); });
+
+function startSpin() {
+  isDragging = false; isSpinning = true;
+  document.getElementById("wheelWrapper").classList.add("spinning");
+
+  (function animate() {
+    if (wasmExports) {
+      velocity = wasmExports.apply_friction(velocity);
+      if (wasmExports.should_stop(velocity)) {
+        finish();
+        const winner = wasmExports.pick_winner(angle, SHOWS.length);
+        angle = wasmExports.normalize_angle(angle);
+        render(); showResult(SHOWS[winner]); return;
+      }
+    } else {
+      velocity *= 0.97;
+      if (Math.abs(velocity) < 0.002) { finish(); pickWinnerJS(); return; }
+    }
+    angle += velocity; render();
+    updateStatus(`VEL: ${velocity.toFixed(5)} rad/frame`);
+    rafId = requestAnimationFrame(animate);
+  })();
+}
+
+function finish() {
+  isSpinning = false;
+  document.getElementById("wheelWrapper").classList.remove("spinning");
+}
+
+function pickWinnerJS() {
+  const raw = Math.floor(SHOWS.length - (angle/(2*Math.PI))*SHOWS.length);
+  showResult(SHOWS[((raw % SHOWS.length) + SHOWS.length) % SHOWS.length]);
+}
+
+function showResult(show) {
+  document.getElementById("result-text").textContent = show;
+  document.getElementById("result-panel").classList.add("visible");
+  updateStatus("SELECTION COMPLETE — DRAG TO SPIN AGAIN");
+}
+
+function hideResult() { document.getElementById("result-panel").classList.remove("visible"); }
+function updateStatus(msg) { document.getElementById("statusBar").textContent = msg; }
+
+render();
+loadWasm().catch(() => updateStatus("DRAG TO SPIN  (JS FALLBACK MODE)"));
+</script>
+</body>
+</html>

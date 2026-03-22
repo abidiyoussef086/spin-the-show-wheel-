@@ -1,0 +1,196 @@
+:root {
+  --gold:     #f5c842;
+  --gold-dim: #a88b22;
+  --bg:       #050b14;
+  --panel:    #0b1524;
+  --border:   #1a2e4a;
+  --glow:     rgba(245, 200, 66, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  font-family: 'Orbitron', monospace;
+  color: #cde;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  overflow: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 55% 15%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 75% 45%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 90% 80%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 15% 85%, rgba(255,255,255,0.2) 0%, transparent 100%),
+    radial-gradient(1px 1px at 45% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 65% 90%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 85% 10%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 25% 40%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 0%, transparent 100%),
+    radial-gradient(1px 1px at 70% 30%, rgba(255,255,255,0.4) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+h1 {
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  color: var(--gold);
+  text-shadow: 0 0 20px var(--glow);
+  text-transform: uppercase;
+  z-index: 1;
+}
+
+.wasm-badge {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--gold-dim);
+  letter-spacing: 0.15em;
+  border: 1px solid var(--border);
+  padding: 3px 10px;
+  border-radius: 2px;
+  z-index: 1;
+  background: rgba(245, 200, 66, 0.05);
+}
+
+.wheel-wrapper {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 30px rgba(245, 200, 66, 0.2));
+}
+
+.wheel-ring {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  box-shadow:
+    0 0 0 1px rgba(245, 200, 66, 0.1),
+    inset 0 0 0 1px rgba(245, 200, 66, 0.05);
+}
+
+.wheel-ring::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px dashed rgba(245, 200, 66, 0.12);
+}
+
+canvas {
+  display: block;
+  border-radius: 50%;
+  cursor: grab;
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+.pointer-wrap {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pointer-arrow {
+  width: 0;
+  height: 0;
+  border-left: 13px solid transparent;
+  border-right: 13px solid transparent;
+  border-top: 26px solid var(--gold);
+  filter: drop-shadow(0 0 8px var(--glow));
+}
+
+.pointer-stem {
+  width: 3px;
+  height: 10px;
+  background: var(--gold);
+  opacity: 0.5;
+}
+
+.hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1a2e4a, #050b14);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 12px var(--glow);
+  z-index: 2;
+}
+
+#result-panel {
+  z-index: 1;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+#result-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.3em;
+  color: var(--gold-dim);
+  opacity: 0;
+  transition: opacity 0.4s;
+  text-transform: uppercase;
+}
+
+#result-text {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 0 20px var(--glow);
+  letter-spacing: 0.1em;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.5s, transform 0.5s;
+}
+
+#result-panel.visible #result-label,
+#result-panel.visible #result-text {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.status-bar {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.6rem;
+  color: rgba(100, 160, 200, 0.5);
+  letter-spacing: 0.12em;
+  z-index: 1;
+}
+
+@keyframes glowPulse {
+  0%, 100% { filter: drop-shadow(0 0 20px rgba(245, 200, 66, 0.15)); }
+  50%       { filter: drop-shadow(0 0 40px rgba(245, 200, 66, 0.40)); }
+}
+
+.wheel-wrapper.spinning {
+  animation: glowPulse 0.6s ease-in-out infinite;
+}
